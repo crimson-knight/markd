@@ -7,6 +7,7 @@ describe Markd::Rule do
       Markd::Rule.table_heading_separator?("---|---").should be_true
       Markd::Rule.table_heading_separator?("-  ").should be_true
       Markd::Rule.table_heading_separator?("-\u0085").should be_true
+      Markd::Rule.table_heading_separator?("᠎-᠎").should be_true
       Markd::Rule.table_heading_separator?("--|\n").should be_true
     end
 

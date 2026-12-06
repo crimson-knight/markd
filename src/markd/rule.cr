@@ -148,9 +148,10 @@ module Markd
     end
 
     # The characters PCRE2's Unicode `\s` matches: Crystal's `whitespace?`
-    # plus NEL (U+0085), which `whitespace?` leaves out.
+    # plus NEL (U+0085) and the Mongolian vowel separator (U+180E), which
+    # `whitespace?` leaves out. Checked against PCRE2 over every code point.
     private def self.regex_whitespace?(char : Char) : Bool
-      char.whitespace? || char == '\u0085'
+      char.whitespace? || char == '\u0085' || char == '᠎'
     end
 
     # :nodoc:
