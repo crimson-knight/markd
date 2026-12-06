@@ -102,8 +102,37 @@ module Markd
 
     GFM_DISALLOWED_HTML_TAGS = %w[title textarea style xmp iframe noembed noframes script plaintext]
 
-    TABLE_HEADING_SEPARATOR = /^(\|?\s*:{0,1}-:{0,1}+\s*)+(\||\s*)$/
-    TABLE_CELL_SEPARATOR    = /(?<!\\)\|/
+    # `:?` here replaces the possessive `:{0,1}+` (Mica has no possessive
+    # quantifiers); a trailing colon given back could only be taken by the
+    # next cell's leading `:?`, so both forms match the same separators.
+    TABLE_HEADING_SEPARATOR = /^(\|?\s*:?-:?\s*)+(\||\s*)$/
+
+    # A table cell separator is a "|" with no backslash right before it. These
+    # two helpers replace the lookbehind pattern that matched it, so the rules
+    # compile on the Mica regex engine; they find the same separators.
+    def self.has_an_unescaped_pipe?(text : String) : Bool
+      previous_char = nil
+      text.each_char do |char|
+        return true if char == '|' && previous_char != '\\'
+        previous_char = char
+      end
+      false
+    end
+
+    def self.split_on_unescaped_pipes(text : String) : Array(String)
+      list_of_cells = [] of String
+      cell_begin = 0
+      previous_char = nil
+      text.each_char_with_index do |char, char_index|
+        if char == '|' && previous_char != '\\'
+          list_of_cells << text[cell_begin...char_index]
+          cell_begin = char_index + 1
+        end
+        previous_char = char
+      end
+      list_of_cells << text[cell_begin..]
+      list_of_cells
+    end
 
     ADMONITION_START = /^> \[!((?:NOTE|TIP|IMPORTANT|CAUTION|WARNING)+)](\s*.*)?$/
 
