@@ -46,7 +46,7 @@ module Markd::Rule
       # * Second line is a divider
       # * First two lines have the same number of cells
 
-      if lines.size < 2 || !lines[1].match(TABLE_HEADING_SEPARATOR) ||
+      if lines.size < 2 || !Rule.table_heading_separator?(lines[1]) ||
          row_sizes.size != 1
         # Not enough table or a broken table.
         # We need to convert it into a paragraph
@@ -123,7 +123,7 @@ module Markd::Rule
     # or start with a | or look like multiple cells separated by |
     private def match_continuation?(parser : Parser)
       !parser.indented && (parser.line[0]? == '|' ||
-        parser.line.match(TABLE_HEADING_SEPARATOR) ||
+        Rule.table_heading_separator?(parser.line) ||
         Rule.has_an_unescaped_pipe?(parser.line)) ||
         # Lines that are not empty and are not the start of a
         # block-level structure are ALSO continuations (see gfm-spec.txt:3397)

@@ -102,14 +102,59 @@ module Markd
 
     GFM_DISALLOWED_HTML_TAGS = %w[title textarea style xmp iframe noembed noframes script plaintext]
 
-    # `:?` here replaces the possessive `:{0,1}+` (Mica has no possessive
-    # quantifiers); a trailing colon given back could only be taken by the
-    # next cell's leading `:?`, so both forms match the same separators.
-    TABLE_HEADING_SEPARATOR = /^(\|?\s*:?-:?\s*)+(\||\s*)$/
+    # The helpers below replace three patterns the Mica regex engine rejects,
+    # and they run in linear time on any engine:
+    #   /^(\|?\s*:{0,1}-:{0,1}+\s*)+(\||\s*)$/  (a possessive quantifier)
+    #   /(?<!\\)\|/                              (a lookbehind)
 
-    # A table cell separator is a "|" with no backslash right before it. These
-    # two helpers replace the lookbehind pattern that matched it, so the rules
-    # compile on the Mica regex engine; they find the same separators.
+    # :nodoc:
+    # True when the whole line is a table heading separator such as
+    # "| :-- | --: |": one or more cells, each an optional "|", whitespace, an
+    # optional ":", one "-", an optional ":" and whitespace, then either a
+    # closing "|" or trailing whitespace. Matches the same lines as the
+    # pattern above did on PCRE2.
+    def self.table_heading_separator?(line : String) : Bool
+      list_of_chars = line.chars
+      index = 0
+      cell_count = 0
+      loop do
+        cell_begin = index
+        index += 1 if list_of_chars[index]? == '|'
+        index = skip_whitespace(list_of_chars, index)
+        index += 1 if list_of_chars[index]? == ':'
+        unless list_of_chars[index]? == '-'
+          index = cell_begin
+          break
+        end
+        index = skip_whitespace(list_of_chars, index + 1 + (list_of_chars[index + 1]? == ':' ? 1 : 0))
+        cell_count += 1
+      end
+      return false if cell_count == 0
+
+      remaining_chars = list_of_chars[index..]
+      if remaining_chars.first? == '|'
+        # "$" also matches before a final newline.
+        remaining_chars.size == 1 || (remaining_chars.size == 2 && remaining_chars[1] == '\n')
+      else
+        remaining_chars.all? { |char| regex_whitespace?(char) }
+      end
+    end
+
+    private def self.skip_whitespace(list_of_chars : Array(Char), index : Int32) : Int32
+      while (char = list_of_chars[index]?) && regex_whitespace?(char)
+        index += 1
+      end
+      index
+    end
+
+    # The characters PCRE2's Unicode `\s` matches: Crystal's `whitespace?`
+    # plus NEL (U+0085), which `whitespace?` leaves out.
+    private def self.regex_whitespace?(char : Char) : Bool
+      char.whitespace? || char == '\u0085'
+    end
+
+    # :nodoc:
+    # True when the text holds a "|" with no backslash right before it.
     def self.has_an_unescaped_pipe?(text : String) : Bool
       previous_char = nil
       text.each_char do |char|
@@ -119,18 +164,24 @@ module Markd
       false
     end
 
+    # :nodoc:
+    # Splits the text on every "|" with no backslash right before it, keeping
+    # empty cells, as `split(/(?<!\\)\|/)` did. Slices by byte offset so long
+    # rows with non-ASCII text stay linear.
     def self.split_on_unescaped_pipes(text : String) : Array(String)
       list_of_cells = [] of String
-      cell_begin = 0
+      cell_byte_begin = 0
+      byte_offset = 0
       previous_char = nil
-      text.each_char_with_index do |char, char_index|
+      text.each_char do |char|
         if char == '|' && previous_char != '\\'
-          list_of_cells << text[cell_begin...char_index]
-          cell_begin = char_index + 1
+          list_of_cells << text.byte_slice(cell_byte_begin, byte_offset - cell_byte_begin)
+          cell_byte_begin = byte_offset + 1
         end
+        byte_offset += char.bytesize
         previous_char = char
       end
-      list_of_cells << text[cell_begin..]
+      list_of_cells << text.byte_slice(cell_byte_begin, text.bytesize - cell_byte_begin)
       list_of_cells
     end
 
