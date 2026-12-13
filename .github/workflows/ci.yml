@@ -17,14 +17,14 @@ jobs:
     name: Ameba ${{ matrix.ameba-version }} linter check
     steps:
       - name: Install latest Crystal
-        uses: crystal-lang/install-crystal@v1
+        uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1
       - name: Check out repository code
-        uses: actions/checkout@master
+        uses: actions/checkout@61b9e3751b92087fd0b06925ba6dd6314e06f089 # master
       - name: Install dependencies
         run: shards install
       - name: Cache Ameba binary
         id: cache-ameba
-        uses: actions/cache@v3
+        uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
         with:
           path: bin/ameba
           key: ${{ runner.os }}-ameba-${{ matrix.ameba-version }}
@@ -56,10 +56,10 @@ jobs:
     name: Crystal ${{ matrix.crystal }} specs on ${{ matrix.os }}
     steps:
       - name: Checkout
-        uses: actions/checkout@master
+        uses: actions/checkout@61b9e3751b92087fd0b06925ba6dd6314e06f089 # master
 
       - name: Install Crystal
-        uses: crystal-lang/install-crystal@v1
+        uses: crystal-lang/install-crystal@47f17b5ecff0cc09e96fa95f5220311329bf4bc8 # v1
         with:
           crystal: ${{ matrix.crystal }}
 
